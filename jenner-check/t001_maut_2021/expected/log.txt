@@ -1,0 +1,443 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* sample PROPrData: 7 domain z-scores per row (made-up values for the run) */
+5          data PROPrData;
+6            input id theta_cog theta_dep theta_fat theta_pain theta_phys theta_slp theta_sr;
+7            datalines;
+19         ;
+20         run;
+NOTE: DATA WORK.PROPRDATA
+
+NOTE: Processing inline DATALINES (11 lines)
+
+NOTE: The data set WORK.PROPRDATA has 11 observations and 8 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+21
+22
+23          /*  DESCRIPTION
+24            This is the multi-attribute utility function, using isotonic regression with linear interpolation for the single-attribute (dis)utility functions.
+25            This code was written by Janel Hanmer in September 2017 using SAS 9.4
+26
+27            Addition of managing missing data added July 2021.
+28
+29            DATASET
+30            This code presumes the dataset's name is PROPrData
+31
+32            INPUTS
+33            The input thetas must be a 7 element vector of the following form:
+34              - theta_cog is a score on the Cognitive Functioning - Abilities domain
+35              - theta_dep is a score on the Depression domain
+36              - theta_fat is a score on the Fatigue domain
+37              - theta_pain is a score on the Pain Interference domain
+38              - theta_phys is a score on the Physical Functioning domain
+39              - theta_slp is a score on the Sleep Disturbance domain
+40              - theta_sr is a score on the Ability to Participate in Social Roles and Activities domain
+41            The thetas must be of the z-score form: usually a number from -3 to 3.  These are the scores constructed with a population mean of 0 and standard deviation of 1.
+42            Note in particular, they should not be the "t-score" form.  These scores are transformations of the z-scores such that the population mean is 50 and a standard deviation of 10.
+43
+44            OUTPUTS
+45            A number (utility) on the dead = 0, full health = 1 scale.
+46            Note that 1 is the maximum possible value, but scores less than 0 are possible.
+47          */
+48
+49
+50          /*  The values we will need for the computation */
+51
+52         data PROPrData; set PROPrData;
+53           /* Coefficients for each turn points regression */
+54
+55         turncog1 =-2.052;
+56         turncog2 =-1.565;
+57         turncog3 =-1.239;
+58         turncog4 =-0.902;
+59         turncog5 =-0.649;
+60         turncog6 =-0.367;
+61         turncog7 =-0.002;
+62         turncog8 =0.52;
+63         turncog9 =1.124;
+64
+65         turndep1 =-1.082;
+66         turndep2 =-0.264;
+67         turndep3 =0.151;
+68         turndep4 =0.596;
+69         turndep5 =0.913;
+70         turndep6 =1.388;
+71         turndep7 =1.742;
+72         turndep8 =2.245;
+73         turndep9 =2.703;
+74
+75         turnfat1 =-1.648;
+76         turnfat2 =-0.818;
+77         turnfat3 =-0.094;
+78         turnfat4 =0.303;
+79         turnfat5 =0.87;
+80         turnfat6 =1.124;
+81         turnfat7 =1.688;
+82         turnfat8 =2.053;
+83         turnfat9 =2.423;
+84
+85         turnpain1 =-0.773;
+86         turnpain2 =0.1;
+87         turnpain3 =0.462;
+88         turnpain4 =0.827;
+89         turnpain5 =1.072;
+90         turnpain6 =1.407;
+91         turnpain7 =1.724;
+92         turnpain8 =2.169;
+93         turnpain9 =2.725;
+94
+95         turnphys1 =-2.575;
+96         turnphys2 =-2.174;
+97         turnphys3 =-1.784;
+98         turnphys4 =-1.377;
+99         turnphys5 =-0.787;
+100        turnphys6 =-0.443;
+101        turnphys7 =-0.211;
+102        turnphys8 =0.16;
+103        turnphys9 =0.966;
+104
+105        turnsleep1 =-1.535;
+106        turnsleep2 =-0.775;
+107        turnsleep3 =-0.459;
+108        turnsleep4 =0.093;
+109        turnsleep5 =0.335;
+110        turnsleep6 =0.82;
+111        turnsleep7 =1.659;
+112        turnsleep8 =1.934;
+113
+114        turnsocial1 =-2.088;
+115        turnsocial2 =-1.634;
+116        turnsocial3 =-1.293;
+117        turnsocial4 =-0.955;
+118        turnsocial5 =-0.618;
+119        turnsocial6 =-0.276;
+120        turnsocial7 =0.083;
+121        turnsocial8 =0.494;
+122        turnsocial9 =1.221;
+123
+124          /* Coefficients for each slope regression */
+125        slopecog1 =-1.0047;
+126        slopecog2 =-0.1745;
+127        slopecog3 =-0.4223;
+128        slopecog4 =-0.1949;
+129        slopecog5 =-0.1082;
+130        slopecog6 =-0.2468;
+131        slopecog7 =-0.0176;
+132        slopecog8 =-0.2192;
+133
+134
+135        slopedep1 =0.1572;
+136        slopedep2 =0;
+137        slopedep3 =0.1793;
+138        slopedep4 =0.1817;
+139        slopedep5 =0.4109;
+140        slopedep6 =0.1887;
+141        slopedep7 =0.2115;
+142        slopedep8 =0.7983;
+143
+144
+145        slopefat1 =0.1152;
+146        slopefat2 =0.1077;
+147        slopefat3 =0.1189;
+148        slopefat4 =0.1277;
+149        slopefat5 =0.222;
+150        slopefat6 =0.0496;
+151        slopefat7 =0.3233;
+152        slopefat8 =1.3632;
+153
+154
+155        slopepain1 =0.0891;
+156        slopepain2 =0.1721;
+157        slopepain3 =0.1022;
+158        slopepain4 =0.4241;
+159        slopepain5 =0.3815;
+160        slopepain6 =0.3681;
+161        slopepain7 =0.1169;
+162        slopepain8 =0.7594;
+163
+164
+165        slopephys1 =-1.0761;
+166        slopephys2 =-0.1756;
+167        slopephys3 =-0.1764;
+168        slopephys4 =-0.1161;
+169        slopephys5 =-0.2721;
+170        slopephys6 =-0.4082;
+171        slopephys7 =-0.1695;
+172        slopephys8 =-0.1346;
+173
+174
+175        slopesleep1 =0.1241;
+176        slopesleep2 =0;
+177        slopesleep3 =0.0797;
+178        slopesleep4 =0.3455;
+179        slopesleep5 =0.3148;
+180        slopesleep6 =0.1238;
+181        slopesleep7 =1.8964;
+182
+183
+184        slopesocial1 =-1.1152;
+185        slopesocial2 =-0.2874;
+186        slopesocial3 =-0.1352;
+187        slopesocial4 =-0.132;
+188        slopesocial5 =-0.4012;
+189        slopesocial6 =0;
+190        slopesocial7 =-0.054;
+191        slopesocial8 =-0.201;
+192
+193
+194          /* Coefficients for each intercept points regression */
+195        interceptcog1 =-1.0617;
+196        interceptcog2 =0.2375;
+197        interceptcog3 =-0.0694;
+198        interceptcog4 =0.1357;
+199        interceptcog5 =0.192;
+200        interceptcog6 =0.1411;
+201        interceptcog7 =0.1416;
+202        interceptcog8 =0.2464;
+203
+204
+205        interceptdep1 =0.1701;
+206        interceptdep2 =0.1286;
+207        interceptdep3 =0.1015;
+208        interceptdep4 =0.1001;
+209        interceptdep5 =-0.1092;
+210        interceptdep6 =0.1993;
+211        interceptdep7 =0.1595;
+212        interceptdep8 =-1.1577;
+213
+214
+215        interceptfat1 =0.1898;
+216        interceptfat2 =0.1837;
+217        interceptfat3 =0.1848;
+218        interceptfat4 =0.1821;
+219        interceptfat5 =0.1;
+220        interceptfat6 =0.2938;
+221        interceptfat7 =-0.1681;
+222        interceptfat8 =-2.3031;
+223
+224
+225        interceptpain1 =0.0689;
+226        interceptpain2 =0.0606;
+227        interceptpain3 =0.0929;
+228        interceptpain4 =-0.1733;
+229        interceptpain5 =-0.1277;
+230        interceptpain6 =-0.1089;
+231        interceptpain7 =0.3243;
+232        interceptpain8 =-1.0692;
+233
+234
+235        interceptphys1 =-1.7709;
+236        interceptphys2 =0.1867;
+237        interceptphys3 =0.1853;
+238        interceptphys4 =0.2683;
+239        interceptphys5 =0.1456;
+240        interceptphys6 =0.0853;
+241        interceptphys7 =0.1356;
+242        interceptphys8 =0.13;
+243
+244
+245        interceptsleep1 =0.1905;
+246        interceptsleep2 =0.0943;
+247        interceptsleep3 =0.1309;
+248        interceptsleep4 =0.1062;
+249        interceptsleep5 =0.1164;
+250        interceptsleep6 =0.2731;
+251        interceptsleep7 =-2.6676;
+252
+253
+254        interceptsocial1 =-1.3285;
+255        interceptsocial2 =0.0241;
+256        interceptsocial3 =0.2209;
+257        interceptsocial4 =0.2239;
+258        interceptsocial5 =0.0576;
+259        interceptsocial6 =0.1683;
+260        interceptsocial7 =0.1728;
+261        interceptsocial8 =0.2454;
+262
+263
+264
+265
+266         /*  Corner state disutilities*/
+267          c_cognition = 0.6350450;
+268          c_depression = 0.6661641;
+269          c_fatigue = 0.6386135;
+270          c_pain = 0.6529680;
+271          c_physical = 0.6883584;
+272          c_sleep = 0.5629657;
+273          c_social = 0.6112686;
+274          C = -0.9991828;
+275
+276         /*  Constant for transforming from pits to dead */
+277          to_dead = 1.021915;
+278
+279
+280         /*  Create the output of each single-domain function*/
+281
+282         /*  Cognition Disutility.  Higher cognition scores are better.*/
+283          cog_disutility = 1;
+284          if turncog1<=theta_cog<turncog2 then cog_disutility = interceptcog1 + theta_cog * slopecog1;
+285          if turncog2<=theta_cog<turncog3 then cog_disutility = interceptcog2 + theta_cog * slopecog2;
+286          if turncog3<=theta_cog<turncog4 then cog_disutility = interceptcog3 + theta_cog * slopecog3;
+287          if turncog4<=theta_cog<turncog5 then cog_disutility = interceptcog4 + theta_cog * slopecog4;
+288          if turncog5<=theta_cog<turncog6 then cog_disutility = interceptcog5 + theta_cog * slopecog5;
+289          if turncog6<=theta_cog<turncog7 then cog_disutility = interceptcog6 + theta_cog * slopecog6;
+290          if turncog7<=theta_cog<turncog8 then cog_disutility = interceptcog7 + theta_cog * slopecog7;
+291          if turncog8<=theta_cog<turncog9 then cog_disutility = interceptcog8 + theta_cog * slopecog8;
+292          if turncog9<=theta_cog then cog_disutility = 0;
+293
+294         /*  Depression Disutility.  Lower depression scores are better*/
+295          dep_disutility=0;
+296          if turndep1<=theta_dep<turndep2 then dep_disutility = interceptdep1 + theta_dep * slopedep1;
+297          if turndep2<=theta_dep<turndep3 then dep_disutility = interceptdep2 + theta_dep * slopedep2;
+298          if turndep3<=theta_dep<turndep4 then dep_disutility = interceptdep3 + theta_dep * slopedep3;
+299          if turndep4<=theta_dep<turndep5 then dep_disutility = interceptdep4 + theta_dep * slopedep4;
+300          if turndep5<=theta_dep<turndep6 then dep_disutility = interceptdep5 + theta_dep * slopedep5;
+301          if turndep6<=theta_dep<turndep7 then dep_disutility = interceptdep6 + theta_dep * slopedep6;
+302          if turndep7<=theta_dep<turndep8 then dep_disutility = interceptdep7 + theta_dep * slopedep7;
+303          if turndep8<=theta_dep<turndep9 then dep_disutility = interceptdep8 + theta_dep * slopedep8;
+304          if turndep9<=theta_dep then dep_disutility = 1;
+305
+306
+307         /*  Fatigue Disutility.  Lower fatigue scores are better*/
+308          fat_disutility=0;
+309          if turnfat1<=theta_fat<turnfat2 then fat_disutility = interceptfat1 + theta_fat * slopefat1;
+310          if turnfat2<=theta_fat<turnfat3 then fat_disutility = interceptfat2 + theta_fat * slopefat2;
+311          if turnfat3<=theta_fat<turnfat4 then fat_disutility = interceptfat3 + theta_fat * slopefat3;
+312          if turnfat4<=theta_fat<turnfat5 then fat_disutility = interceptfat4 + theta_fat * slopefat4;
+313          if turnfat5<=theta_fat<turnfat6 then fat_disutility = interceptfat5 + theta_fat * slopefat5;
+314          if turnfat6<=theta_fat<turnfat7 then fat_disutility = interceptfat6 + theta_fat * slopefat6;
+315          if turnfat7<=theta_fat<turnfat8 then fat_disutility = interceptfat7 + theta_fat * slopefat7;
+316          if turnfat8<=theta_fat<turnfat9 then fat_disutility = interceptfat8 + theta_fat * slopefat8;
+317          if turnfat9<=theta_fat then fat_disutility = 1;
+318
+319
+320         /*  Pain Disutility.  Lower pain scores are better*/
+321          pain_disutility=0;
+322          if turnpain1<=theta_pain<turnpain2 then pain_disutility = interceptpain1 + theta_pain * slopepain1;
+323          if turnpain2<=theta_pain<turnpain3 then pain_disutility = interceptpain2 + theta_pain * slopepain2;
+324          if turnpain3<=theta_pain<turnpain4 then pain_disutility = interceptpain3 + theta_pain * slopepain3;
+325          if turnpain4<=theta_pain<turnpain5 then pain_disutility = interceptpain4 + theta_pain * slopepain4;
+326          if turnpain5<=theta_pain<turnpain6 then pain_disutility = interceptpain5 + theta_pain * slopepain5;
+327          if turnpain6<=theta_pain<turnpain7 then pain_disutility = interceptpain6 + theta_pain * slopepain6;
+328          if turnpain7<=theta_pain<turnpain8 then pain_disutility = interceptpain7 + theta_pain * slopepain7;
+329          if turnpain8<=theta_pain<turnpain9 then pain_disutility = interceptpain8 + theta_pain * slopepain8;
+330          if turnpain9<=theta_pain then pain_disutility = 1;
+331
+332
+333         /*  Physical Disutility.  higher physical function scores are better*/
+334          physical_disutility=1;
+335          if turnphys1<=theta_phys<turnphys2 then physical_disutility = interceptphys1 + theta_phys * slopephys1;
+336          if turnphys2<=theta_phys<turnphys3 then physical_disutility = interceptphys2 + theta_phys * slopephys2;
+337          if turnphys3<=theta_phys<turnphys4 then physical_disutility = interceptphys3 + theta_phys * slopephys3;
+338          if turnphys4<=theta_phys<turnphys5 then physical_disutility = interceptphys4 + theta_phys * slopephys4;
+339          if turnphys5<=theta_phys<turnphys6 then physical_disutility = interceptphys5 + theta_phys * slopephys5;
+340          if turnphys6<=theta_phys<turnphys7 then physical_disutility = interceptphys6 + theta_phys * slopephys6;
+341          if turnphys7<=theta_phys<turnphys8 then physical_disutility = interceptphys7 + theta_phys * slopephys7;
+342          if turnphys8<=theta_phys<turnphys9 then physical_disutility = interceptphys8 + theta_phys * slopephys8;
+343          if turnphys9<=theta_phys then physical_disutility = 0;
+344
+345
+346         /*  Sleep Disutility.  Lower sleep disturbance scores are better*/
+347          sleep_disutility=0;
+348          if turnsleep1<=theta_slp<turnsleep2 then sleep_disutility = interceptsleep1 + theta_slp * slopesleep1;
+349          if turnsleep2<=theta_slp<turnsleep3 then sleep_disutility = interceptsleep2 + theta_slp * slopesleep2;
+350          if turnsleep3<=theta_slp<turnsleep4 then sleep_disutility = interceptsleep3 + theta_slp * slopesleep3;
+351          if turnsleep4<=theta_slp<turnsleep5 then sleep_disutility = interceptsleep4 + theta_slp * slopesleep4;
+352          if turnsleep5<=theta_slp<turnsleep6 then sleep_disutility = interceptsleep5 + theta_slp * slopesleep5;
+353          if turnsleep6<=theta_slp<turnsleep7 then sleep_disutility = interceptsleep6 + theta_slp * slopesleep6;
+354          if turnsleep7<=theta_slp<turnsleep8 then sleep_disutility = interceptsleep7 + theta_slp * slopesleep7;
+355          if turnsleep8<=theta_slp then sleep_disutility = 1;
+356
+357         /*  Social Disutility.  Higher social scores are better*/
+358          social_disutility=1;
+359          if turnsocial1<=theta_sr<turnsocial2 then social_disutility = interceptsocial1 + theta_sr * slopesocial1;
+360          if turnsocial2<=theta_sr<turnsocial3 then social_disutility = interceptsocial2 + theta_sr * slopesocial2;
+361          if turnsocial3<=theta_sr<turnsocial4 then social_disutility = interceptsocial3 + theta_sr * slopesocial3;
+362          if turnsocial4<=theta_sr<turnsocial5 then social_disutility = interceptsocial4 + theta_sr * slopesocial4;
+363          if turnsocial5<=theta_sr<turnsocial6 then social_disutility = interceptsocial5 + theta_sr * slopesocial5;
+364          if turnsocial6<=theta_sr<turnsocial7 then social_disutility = interceptsocial6 + theta_sr * slopesocial6;
+365          if turnsocial7<=theta_sr<turnsocial8 then social_disutility = interceptsocial7 + theta_sr * slopesocial7;
+366          if turnsocial8<=theta_sr<turnsocial9 then social_disutility = interceptsocial8 + theta_sr * slopesocial8;
+367          if turnsocial9<=theta_sr then social_disutility = 0;
+368
+369
+370         /*  Now, plug it into the multiattribute disutility function */
+371
+372          multi_attribute_disutility = (1/C) * ((1 + C * c_cognition * cog_disutility)*
+373                                                      (1 + C * c_depression * dep_disutility)*
+374                                                      (1 + C * c_fatigue * fat_disutility)*
+375                                                      (1 + C * c_pain * pain_disutility)*
+376                                                      (1 + C * c_physical * physical_disutility)*
+377                                                      (1 + C * c_sleep * sleep_disutility)*
+378                                                      (1 + C * c_social * social_disutility) - 1);
+379
+380
+381          /* Now make it a utility, on the dead/full health scale */
+382          PROPr = round (1 - to_dead * multi_attribute_disutility, 0.001);
+383          /*you cannot get a PROPr score with any missing data.  See the article in Value In Health if only missing Cognitive Function for other options*/
+384          if nmiss(of theta_phys theta_dep theta_fat theta_slp theta_sr theta_cog theta_pain) > 0 then PROPr=.;
+385        run;
+NOTE: DATA WORK.PROPRDATA
+
+NOTE: A missing value is less than every number, so comparisons were true for missing
+      values. To leave them out, write "not missing(x) and" before the comparison.
+      Each place is given by: (Number of times) at (Line):(Column).
+      1 at 284:14   1 at 285:14   1 at 286:14   1 at 287:14   1 at 288:14   1 at 289:14   1 at 290:14   1 at 291:14
+
+NOTE: There were 11 observations read from the data set WORK.PROPRDATA.
+NOTE: The data set WORK.PROPRDATA has 11 observations and 198 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+386
+387          /* single attribute utility functions */
+388        data PROPrData; set PROPrData;
+389        	if theta_cog=. then cognition_utility=.; else cognition_utility = round (1 - cog_disutility, 0.001);
+390        	if theta_dep=. then depression_utility=.; else depression_utility = round (1 - dep_disutility, 0.001);
+391        	if theta_fat=. then fatigue_utility=.; else fatigue_utility = round (1 - fat_disutility, 0.001);
+392        	if theta_pain=. then pain_utility=.; else pain_utility = round (1 - pain_disutility, 0.001);
+393        	if theta_phys=. then physical_utility=.; else physical_utility = round (1 - physical_disutility, 0.001);
+394        	if theta_slp=. then sleep_utility=.; else sleep_utility = round (1 - sleep_disutility, 0.001);
+395        	if theta_sr=. then social_utility=.; else social_utility = round (1 - social_disutility, 0.001); run;
+NOTE: DATA WORK.PROPRDATA
+
+
+NOTE: There were 11 observations read from the data set WORK.PROPRDATA.
+NOTE: The data set WORK.PROPRDATA has 11 observations and 205 variables.
+NOTE: DATA elapsed:
+  wall  0.02 seconds
+  cpu   0.02 seconds
+396
+397
+398        /* clean up dataset */
+399        data PROPrData; set PROPrData;
+400         drop multi_attribute_disutility  to_dead
+401         turncog1 	turncog2 	turncog3 	turncog4 	turncog5 	turncog6 	turncog7 	turncog8 	turncog9 		turndep1 	turndep2 	turndep3 	turndep4 	turndep5 	turndep6 	turndep7 	turndep8 	turndep9 		turnfat1 	turnfat2 	turnfat3 	turnfat4 	turnfat5 	turnfat6 	turnfat7 	turnfat8 	turnfat9 		turnpain1 	turnpain2 	turnpain3 	turnpain4 	turnpain5 	turnpain6 	turnpain7 	turnpain8 	turnpain9 		turnphys1 	turnphys2 	turnphys3 	turnphys4 	turnphys5 	turnphys6 	turnphys7 	turnphys8 	turnphys9 		turnsleep1 	turnsleep2 	turnsleep3 	turnsleep4 	turnsleep5 	turnsleep6 	turnsleep7 	turnsleep8 		turnsocial1 	turnsocial2 	turnsocial3 	turnsocial4 	turnsocial5 	turnsocial6 	turnsocial7 	turnsocial8 	turnsocial9
+402        slopecog1 	slopecog2 	slopecog3 	slopecog4 	slopecog5 	slopecog6 	slopecog7 	slopecog8 			slopedep1 	slopedep2 	slopedep3 	slopedep4 	slopedep5 	slopedep6 	slopedep7 	slopedep8 			slopefat1 	slopefat2 	slopefat3 	slopefat4 	slopefat5 	slopefat6 	slopefat7 	slopefat8 			slopepain1 	slopepain2 	slopepain3 	slopepain4 	slopepain5 	slopepain6 	slopepain7 	slopepain8 			slopephys1 	slopephys2 	slopephys3 	slopephys4 	slopephys5 	slopephys6 	slopephys7 	slopephys8 			slopesleep1 	slopesleep2 	slopesleep3 	slopesleep4 	slopesleep5 	slopesleep6 	slopesleep7 			slopesocial1 	slopesocial2 	slopesocial3 	slopesocial4 	slopesocial5 	slopesocial6 	slopesocial7 	slopesocial8
+403        interceptcog1 	interceptcog2 	interceptcog3 	interceptcog4 	interceptcog5 	interceptcog6 	interceptcog7 	interceptcog8 	interceptdep1 	interceptdep2 	interceptdep3 	interceptdep4 	interceptdep5 	interceptdep6 	interceptdep7 	interceptdep8 			interceptfat1 	interceptfat2 	interceptfat3 	interceptfat4 	interceptfat5 	interceptfat6 	interceptfat7 	interceptfat8 			interceptpain1 	interceptpain2 	interceptpain3 	interceptpain4 	interceptpain5 	interceptpain6 	interceptpain7 	interceptpain8 			interceptphys1 	interceptphys2 	interceptphys3 	interceptphys4 	interceptphys5 	interceptphys6 	interceptphys7 	interceptphys8 			interceptsleep1 	interceptsleep2 	interceptsleep3 	interceptsleep4 	interceptsleep5 	interceptsleep6 	interceptsleep7 			interceptsocial1 	interceptsocial2 	interceptsocial3 	interceptsocial4 	interceptsocial5 	interceptsocial6 	interceptsocial7 	interceptsocial8
+404        c_cognition c_depression c_fatigue c_pain c_physical c_sleep c_social c
+405        cog_disutility dep_disutility fat_disutility pain_disutility physical_disutility sleep_disutility social_disutility; run;
+NOTE: DATA WORK.PROPRDATA
+
+
+NOTE: There were 11 observations read from the data set WORK.PROPRDATA.
+NOTE: The data set WORK.PROPRDATA has 11 observations and 16 variables.
+NOTE: DATA elapsed:
+  wall  0.01 seconds
+  cpu   0.01 seconds
+406
+407
+408        /* added for the captured run: show the computed scores */
+409        proc print data=PROPrData; var id PROPr cognition_utility depression_utility fatigue_utility pain_utility physical_utility sleep_utility social_utility; run;
+NOTE: PROC PRINT data=WORK.PROPRDATA
+
+NOTE: PROC PRINT completed: 11 observations printed, 9 variables
+
+NOTE: There were 11 observations read from the data set WORK.PROPRDATA.
+NOTE: PROC PRINT elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
