@@ -1,0 +1,7 @@
+{
+  "bundle": "t002_maut_2017",
+  "source_file": "Generic MAUT code 2017_09_01.sas",
+  "source_blob_sha": "2fc9cf09a3e646146978089a8a721b4f9d87f5ce",
+  "source_commit": "88904edff5ba54a0474de0e073ef9af6b50b5477",
+  "notes": "original 2017 PROPr multi-attribute utility; 10 made-up theta rows in autoexec; script is the original plus a trailing PROC PRINT"
+}

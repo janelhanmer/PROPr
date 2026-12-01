@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_maut_2021",
+  "source_file": "Generic MAUT code 2021_07_08.sas",
+  "source_blob_sha": "30415833b4db1103410f882190d038542f92faf1",
+  "source_commit": "88904edff5ba54a0474de0e073ef9af6b50b5477",
+  "notes": "PROPr multi-attribute utility with missing-data handling; 11 made-up theta rows in autoexec (one with missing cognition); script is the original plus a trailing PROC PRINT"
+}
